@@ -8,7 +8,7 @@ on:
 
 jobs:
   subs:
-    uses: Tape-Out/.github/.github/workflows/subs.yml@main
+    uses: OpenXiRang/.github/.github/workflows/subs.yml@main
     permissions:
       contents: write
       pull-requests: write
