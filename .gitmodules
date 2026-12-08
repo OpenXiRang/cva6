@@ -1,3 +1,4 @@
 [submodule "third_party/cva6"]
 	path = third_party/cva6
 	url = https://github.com/openhwfoundation/cva6.git
+	branch = master
