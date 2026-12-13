@@ -1,10 +1,11 @@
 name: cva6
 version: 0.1.0
-spec: '0.3'
+spec: '2.0'
 kind: ip
+layer: L4
 lang: sv
 identity:
-  slug: cva6-tapeout-foreign
+  slug: cva6-openxirang-foreign
   display_name: CVA6
   summary: OpenHW's application-class RISC-V core, taken as a black box.
   category: processor
@@ -19,6 +20,11 @@ contract:
     shape: none
     aw: 64
     dw: 64
+socket:
+  kind: core
+  tier: A
+  iface: MemManager
+  coherent: false
 params:
   cfg:
     type: choice
@@ -52,6 +58,198 @@ params:
     - 32
     - 64
     default: 64
+guards:
+- when:
+    CVA6ConfigXlen: 32
+  narrow:
+    CVA6ConfigRVD:
+    - 0
+  why: RV32 开 D 扩展时上游把 FLen 推成 64，issue_read_operands.sv:676 的 {XLEN - FLen{1'b0}}
+    复制份数为负，展开报 value must be positive
+- when:
+    CVA6ConfigRVF: 0
+  narrow:
+    CVA6ConfigRVD:
+    - 0
+  why: D 扩展依赖 F：上游的 FLen 推导链里 RVD 直接短路掉 RVF 那一档，只开 D 得到的是一个 RISC-V 里不存在的 ISA
+- when:
+    CVA6ConfigRVF: 0
+    CVA6ConfigRVD: 0
+    CVA6ConfigF16En: 0
+    CVA6ConfigF16AltEn: 0
+  narrow:
+    CVA6ConfigF8En:
+    - 0
+  why: FP8 单独开时 FLen=8，而 cvfpu 的除法开方单元只支持 64/32/16 位，fpnew_divsqrt_th_64_multi.sv:193
+    当场 $fatal。要开 FP8 得同时留一种更宽的格式
+- when:
+    CVA6ConfigRVF: 0
+    CVA6ConfigRVD: 0
+    CVA6ConfigF16En: 0
+    CVA6ConfigF16AltEn: 0
+    CVA6ConfigF8En: 0
+  narrow:
+    CVA6ConfigFVecEn:
+    - 0
+  why: 一种浮点格式都没开时向量浮点没有可向量化的格式，上游的 RVFVec/XF16Vec/XF8Vec 全部恒零
+- when:
+    CVA6ConfigXlen: 64
+  narrow:
+    CVA6ConfigAxiDataWidth:
+    - 64
+    - 128
+  why: wt_axi_adapter.sv:145 把一拍 AXI 数据拼成 AxiDataWidth/XLEN 份，AXI 数据通路窄于 XLEN 时份数为零，展开报「复制常数只能为零」
+- when:
+    CVA6ConfigXlen: 32
+  narrow:
+    VLEN:
+    - 32
+  why: branch_unit.sv:124 把异常地址拼成 {XLEN - VLEN{...}}，虚地址宽于 XLEN 时复制份数为负
+- when:
+    CVA6ConfigDcacheType: config_pkg::HPDCACHE_WT
+  narrow:
+    CVA6ConfigMemTidWidth:
+    - 4
+    CVA6ConfigWtDcacheWbufDepth:
+    - 2
+    - 4
+    - 7
+    - 8
+  why: hpdcache 把写缓冲的每一项、每一次未命中都编一个 mem ID：2^MemTidWidth-1 要装得下写缓冲深度与 NrLoadBufEntries，不够时
+    hpdcache.sv 的 $fatal 在展开期就打出来
+- when:
+    CVA6ConfigDcacheType: config_pkg::HPDCACHE_WB
+  narrow:
+    CVA6ConfigMemTidWidth:
+    - 4
+    CVA6ConfigWtDcacheWbufDepth:
+    - 2
+    - 4
+    - 7
+  why: 写回档还要留半个 ID 空间给回写与 flush，所以比写通档再紧一档：2^(MemTidWidth-1)-1 要装得下 flushEntries
+- when:
+    NOCType: config_pkg::NOC_TYPE_L15_BIG_ENDIAN
+  narrow:
+    CVA6ConfigDcacheType:
+    - config_pkg::WT
+    - config_pkg::WB
+  why: 走 OpenPiton 的 L15 接口时，树上只有 dummy_l15_pkg——它自己写着「真包在 OpenPiton 里」。标准缓存的适配器用不到那些字段，hpdcache
+    的适配器要 l15_val 等等，展开报 no member named
+test:
+  noarea:
+  - cfg
+  - ALUBypass
+  - AxiAddrWidth
+  - AxiDataWidth
+  - AxiUserWidth
+  - BHTEntries
+  - BPType
+  - BTBEntries
+  - CVA6ConfigAExtEn
+  - CVA6ConfigAxiAddrWidth
+  - CVA6ConfigAxiDataWidth
+  - CVA6ConfigAxiIdWidth
+  - CVA6ConfigBExtEn
+  - CVA6ConfigBHTEntries
+  - CVA6ConfigBTBEntries
+  - CVA6ConfigCExtEn
+  - CVA6ConfigCvxifEn
+  - CVA6ConfigDataUserEn
+  - CVA6ConfigDataUserWidth
+  - CVA6ConfigDcacheByteSize
+  - CVA6ConfigDcacheFlushOnFence
+  - CVA6ConfigDcacheFlushOnFenceI
+  - CVA6ConfigDcacheIdWidth
+  - CVA6ConfigDcacheLineWidth
+  - CVA6ConfigDcacheSetAssoc
+  - CVA6ConfigDcacheType
+  - CVA6ConfigF16AltEn
+  - CVA6ConfigF16En
+  - CVA6ConfigF8En
+  - CVA6ConfigFVecEn
+  - CVA6ConfigFetchUserEn
+  - CVA6ConfigFetchUserWidth
+  - CVA6ConfigHExtEn
+  - CVA6ConfigIcacheByteSize
+  - CVA6ConfigIcacheLineWidth
+  - CVA6ConfigIcacheSetAssoc
+  - CVA6ConfigMemTidWidth
+  - CVA6ConfigMmuPresent
+  - CVA6ConfigNrLoadBufEntries
+  - CVA6ConfigNrLoadPipeRegs
+  - CVA6ConfigNrPMPEntries
+  - CVA6ConfigNrScoreboardEntries
+  - CVA6ConfigPerfCounterEn
+  - CVA6ConfigRASDepth
+  - CVA6ConfigRVD
+  - CVA6ConfigRVF
+  - CVA6ConfigRVZiCond
+  - CVA6ConfigTvalEn
+  - CVA6ConfigVExtEn
+  - CVA6ConfigWtDcacheWbufDepth
+  - CVA6ConfigXlen
+  - CVA6ConfigZcbExtEn
+  - CVA6ConfigZcmpExtEn
+  - CoproType
+  - CvxifEn
+  - DCacheType
+  - DataTlbEntries
+  - DataUserEn
+  - DcacheByteSize
+  - DcacheFlushOnFence
+  - DcacheFlushOnFenceI
+  - DcacheLineWidth
+  - DcacheSetAssoc
+  - DebugEn
+  - DirectVecOnly
+  - DmBaseAddress
+  - FetchUserEn
+  - FetchUserWidth
+  - FpgaEn
+  - IcacheByteSize
+  - IcacheLineWidth
+  - IcacheSetAssoc
+  - InstrTlbEntries
+  - MemTidWidth
+  - MmuPresent
+  - NOCType
+  - NrCachedRegionRules
+  - NrCommitPorts
+  - NrExecuteRegionRules
+  - NrLoadBufEntries
+  - NrLoadPipeRegs
+  - NrNonIdempotentRules
+  - NrPMPEntries
+  - NrScoreboardEntries
+  - PMPNapotEn
+  - PerfCounterEn
+  - RVA
+  - RVB
+  - RVC
+  - RVD
+  - RVF
+  - RVH
+  - RVS
+  - RVU
+  - RVV
+  - RVZCB
+  - RVZiCbom
+  - RVZiCond
+  - RVZicntr
+  - RVZihpm
+  - SoftwareInterruptEn
+  - SuperscalarEn
+  - SvnapotEn
+  - TechnoCut
+  - TvalEn
+  - UseSharedTlb
+  - VLEN
+  - WtDcacheWbufDepth
+  - XLEN
+  - ZKN
+  extra:
+  - CVA6ConfigXlen: 32
+    CVA6ConfigAxiDataWidth: 32
 emit:
 - kind: foreign
   lang: sv
@@ -342,10 +540,13 @@ emit:
   - 对外是一条打包成结构体的 AXI（noc_req_o／noc_resp_i），不是逐根线的 AXI 端口
   - AccCfg 是 acc_cfg_t 结构体，留在默认值 '0 上
   - cv64a6_imafdcv_sv39（向量）这一档上游自身编不过，未纳入取值域
-  - core/acc_dispatcher.sv 不在清单里：支持的 12 档都不开加速器接口，实测拿掉之后十二档展开一字不差。要支持向量档时连它一起按 when 加回来
-  - 烘焙成纯 Verilog 走不通：sv2v 0.0.13 在这份设计上会指数膨胀（四分钟 6 GB、中间件 500 MB），同一条链路烘 Ibex 与 CV32E40P 都能逐字节复现，所以是 CVA6 独有、尚未定位。展开与回执不受影响
+  - core/acc_dispatcher.sv 不在清单里：支持的 12 档都不开加速器接口，实测拿掉之后十二档展开一字不差。要支持向量档时连它一起按 when
+    加回来
+  - 烘焙成纯 Verilog 走不通：sv2v 0.0.13 在这份设计上会指数膨胀（四分钟 6 GB、中间件 500 MB），同一条链路烘 Ibex 与 CV32E40P
+    都能逐字节复现，所以是 CVA6 独有、尚未定位。展开与回执不受影响
   - 生成器以 cv64a6_imafdc_sv39 为模板，只换暴露出去的字段；没暴露的保持上游值，上游加了字段也不会漏
-  - cfg=xirang 由息壤的 generate 按旋钮改写上游的配置包生成；xlen 决定照哪一份改（64 位用 cv64a6_imafdc_sv39，32 位用 cv32a6_imac_sv32），因为字长牵动整份配置，不是一个能单独翻的字段
+  - cfg=xirang 由息壤的 generate 按旋钮改写上游的配置包生成；xlen 决定照哪一份改（64 位用 cv64a6_imafdc_sv39，32
+    位用 cv32a6_imac_sv32），因为字长牵动整份配置，不是一个能单独翻的字段
   - 其余十二档用上游原件，那时这些字段旋钮不起作用
   generate:
   - out: gen/cva6_config_pkg.sv
@@ -730,197 +931,9 @@ emit:
     set:
       dataUserWidth: CVA6ConfigDataUserWidth
       fetchUserWidth: CVA6ConfigFetchUserWidth
-test:
-  noarea:
-  - cfg
-  - ALUBypass
-  - AxiAddrWidth
-  - AxiDataWidth
-  - AxiUserWidth
-  - BHTEntries
-  - BPType
-  - BTBEntries
-  - CVA6ConfigAExtEn
-  - CVA6ConfigAxiAddrWidth
-  - CVA6ConfigAxiDataWidth
-  - CVA6ConfigAxiIdWidth
-  - CVA6ConfigBExtEn
-  - CVA6ConfigBHTEntries
-  - CVA6ConfigBTBEntries
-  - CVA6ConfigCExtEn
-  - CVA6ConfigCvxifEn
-  - CVA6ConfigDataUserEn
-  - CVA6ConfigDataUserWidth
-  - CVA6ConfigDcacheByteSize
-  - CVA6ConfigDcacheFlushOnFence
-  - CVA6ConfigDcacheFlushOnFenceI
-  - CVA6ConfigDcacheIdWidth
-  - CVA6ConfigDcacheLineWidth
-  - CVA6ConfigDcacheSetAssoc
-  - CVA6ConfigDcacheType
-  - CVA6ConfigF16AltEn
-  - CVA6ConfigF16En
-  - CVA6ConfigF8En
-  - CVA6ConfigFVecEn
-  - CVA6ConfigFetchUserEn
-  - CVA6ConfigFetchUserWidth
-  - CVA6ConfigHExtEn
-  - CVA6ConfigIcacheByteSize
-  - CVA6ConfigIcacheLineWidth
-  - CVA6ConfigIcacheSetAssoc
-  - CVA6ConfigMemTidWidth
-  - CVA6ConfigMmuPresent
-  - CVA6ConfigNrLoadBufEntries
-  - CVA6ConfigNrLoadPipeRegs
-  - CVA6ConfigNrPMPEntries
-  - CVA6ConfigNrScoreboardEntries
-  - CVA6ConfigPerfCounterEn
-  - CVA6ConfigRASDepth
-  - CVA6ConfigRVD
-  - CVA6ConfigRVF
-  - CVA6ConfigRVZiCond
-  - CVA6ConfigTvalEn
-  - CVA6ConfigVExtEn
-  - CVA6ConfigWtDcacheWbufDepth
-  - CVA6ConfigXlen
-  - CVA6ConfigZcbExtEn
-  - CVA6ConfigZcmpExtEn
-  - CoproType
-  - CvxifEn
-  - DCacheType
-  - DataTlbEntries
-  - DataUserEn
-  - DcacheByteSize
-  - DcacheFlushOnFence
-  - DcacheFlushOnFenceI
-  - DcacheLineWidth
-  - DcacheSetAssoc
-  - DebugEn
-  - DirectVecOnly
-  - DmBaseAddress
-  - FetchUserEn
-  - FetchUserWidth
-  - FpgaEn
-  - IcacheByteSize
-  - IcacheLineWidth
-  - IcacheSetAssoc
-  - InstrTlbEntries
-  - MemTidWidth
-  - MmuPresent
-  - NOCType
-  - NrCachedRegionRules
-  - NrCommitPorts
-  - NrExecuteRegionRules
-  - NrLoadBufEntries
-  - NrLoadPipeRegs
-  - NrNonIdempotentRules
-  - NrPMPEntries
-  - NrScoreboardEntries
-  - PMPNapotEn
-  - PerfCounterEn
-  - RVA
-  - RVB
-  - RVC
-  - RVD
-  - RVF
-  - RVH
-  - RVS
-  - RVU
-  - RVV
-  - RVZCB
-  - RVZiCbom
-  - RVZiCond
-  - RVZicntr
-  - RVZihpm
-  - SoftwareInterruptEn
-  - SuperscalarEn
-  - SvnapotEn
-  - TechnoCut
-  - TvalEn
-  - UseSharedTlb
-  - VLEN
-  - WtDcacheWbufDepth
-  - XLEN
-  - ZKN
-  extra:
-  - CVA6ConfigXlen: 32
-    CVA6ConfigAxiDataWidth: 32
 targets:
   foreign:
     driver: foreign
-guards:
-- when:
-    CVA6ConfigXlen: 32
-  narrow:
-    CVA6ConfigRVD:
-    - 0
-  why: RV32 开 D 扩展时上游把 FLen 推成 64，issue_read_operands.sv:676 的 {XLEN - FLen{1'b0}} 复制份数为负，展开报 value must be positive
-- when:
-    CVA6ConfigRVF: 0
-  narrow:
-    CVA6ConfigRVD:
-    - 0
-  why: D 扩展依赖 F：上游的 FLen 推导链里 RVD 直接短路掉 RVF 那一档，只开 D 得到的是一个 RISC-V 里不存在的 ISA
-- when:
-    CVA6ConfigRVF: 0
-    CVA6ConfigRVD: 0
-    CVA6ConfigF16En: 0
-    CVA6ConfigF16AltEn: 0
-  narrow:
-    CVA6ConfigF8En:
-    - 0
-  why: FP8 单独开时 FLen=8，而 cvfpu 的除法开方单元只支持 64/32/16 位，fpnew_divsqrt_th_64_multi.sv:193 当场 $fatal。要开 FP8 得同时留一种更宽的格式
-- when:
-    CVA6ConfigRVF: 0
-    CVA6ConfigRVD: 0
-    CVA6ConfigF16En: 0
-    CVA6ConfigF16AltEn: 0
-    CVA6ConfigF8En: 0
-  narrow:
-    CVA6ConfigFVecEn:
-    - 0
-  why: 一种浮点格式都没开时向量浮点没有可向量化的格式，上游的 RVFVec/XF16Vec/XF8Vec 全部恒零
-- when:
-    CVA6ConfigXlen: 64
-  narrow:
-    CVA6ConfigAxiDataWidth:
-    - 64
-    - 128
-  why: wt_axi_adapter.sv:145 把一拍 AXI 数据拼成 AxiDataWidth/XLEN 份，AXI 数据通路窄于 XLEN 时份数为零，展开报「复制常数只能为零」
-- when:
-    CVA6ConfigXlen: 32
-  narrow:
-    VLEN:
-    - 32
-  why: branch_unit.sv:124 把异常地址拼成 {XLEN - VLEN{...}}，虚地址宽于 XLEN 时复制份数为负
-- when:
-    CVA6ConfigDcacheType: config_pkg::HPDCACHE_WT
-  narrow:
-    CVA6ConfigMemTidWidth:
-    - 4
-    CVA6ConfigWtDcacheWbufDepth:
-    - 2
-    - 4
-    - 7
-    - 8
-  why: hpdcache 把写缓冲的每一项、每一次未命中都编一个 mem ID：2^MemTidWidth-1 要装得下写缓冲深度与 NrLoadBufEntries，不够时 hpdcache.sv 的 $fatal 在展开期就打出来
-- when:
-    CVA6ConfigDcacheType: config_pkg::HPDCACHE_WB
-  narrow:
-    CVA6ConfigMemTidWidth:
-    - 4
-    CVA6ConfigWtDcacheWbufDepth:
-    - 2
-    - 4
-    - 7
-  why: 写回档还要留半个 ID 空间给回写与 flush，所以比写通档再紧一档：2^(MemTidWidth-1)-1 要装得下 flushEntries
-- when:
-    NOCType: config_pkg::NOC_TYPE_L15_BIG_ENDIAN
-  narrow:
-    CVA6ConfigDcacheType:
-    - config_pkg::WT
-    - config_pkg::WB
-  why: 走 OpenPiton 的 L15 接口时，树上只有 dummy_l15_pkg——它自己写着「真包在 OpenPiton 里」。标准缓存的适配器用不到那些字段，hpdcache 的适配器要 l15_val 等等，展开报 no member named
 profiles:
   by: cfg
   sets:
