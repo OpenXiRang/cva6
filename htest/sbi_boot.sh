@@ -4,7 +4,12 @@ out="${1:-/tmp/cva6_sbi}"
 rm -rf "$out" && mkdir -p "$out"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-OPENSBI_BIN="${OPENSBI_BIN:-/usr/share/qemu/opensbi-riscv64-generic-fw_dynamic.bin}"
+OPENSBI_BIN="${OPENSBI_BIN:-}"
+if [ -z "$OPENSBI_BIN" ]; then
+  for cand in /usr/share/qemu/opensbi-riscv64-generic-fw_dynamic.bin /usr/lib/riscv64-linux-gnu/opensbi/generic/fw_dynamic.bin; do
+    [ -f "$cand" ] && { OPENSBI_BIN="$cand"; break; }
+  done
+fi
 [ -f "$OPENSBI_BIN" ] || { echo "Missing OpenSBI fw_dynamic.bin at $OPENSBI_BIN" >&2; exit 1; }
 
 dtc -I dts -O dtb -o "$out/virt.dtb" "$root/htest/sbi_virt.dts" 2>/dev/null
