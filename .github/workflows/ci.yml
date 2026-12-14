@@ -6,4 +6,5 @@ jobs:
     permissions:
       contents: write
     with:
+      apt: verilator
       nested-subs: core/cvfpu core/cache_subsystem/hpdcache

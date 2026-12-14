@@ -13,7 +13,7 @@ identity:
   - riscv
   ip_family: cva6
   integration_profile: []
-  maturity: planned
+  maturity: simulated
 contract:
   version: 1
   ctrl:
@@ -250,6 +250,14 @@ test:
   extra:
   - CVA6ConfigXlen: 32
     CVA6ConfigAxiDataWidth: 32
+  upstream:
+  - name: smoke
+    task: smoke
+    timeout: 300
+    when:
+      cfg: cv64a6_imafdc_sv39
+      dataUserWidth: 64
+      fetchUserWidth: 64
 emit:
 - kind: foreign
   lang: sv
@@ -1139,3 +1147,5 @@ sched:
       req_to_rsp: false
       rdy_to_req: false
       rsp_to_req: false
+tasks:
+  smoke: bash htest/smoke.sh
