@@ -262,6 +262,10 @@ test:
     task: rtos
     timeout: 300
     when: *id001
+  - name: sbi
+    task: sbi
+    timeout: 300
+    when: *id001
 emit:
 - kind: foreign
   lang: sv
@@ -1154,3 +1158,4 @@ sched:
 tasks:
   smoke: bash htest/smoke.sh
   rtos: bash htest/rtos_boot.sh
+  sbi: bash htest/sbi_boot.sh
