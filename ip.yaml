@@ -256,6 +256,7 @@ test:
     timeout: 300
     when: &id001
       cfg: cv64a6_imafdc_sv39
+      CVA6ConfigXlen: 64
       dataUserWidth: 64
       fetchUserWidth: 64
   - name: rtos
