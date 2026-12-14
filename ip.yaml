@@ -254,10 +254,14 @@ test:
   - name: smoke
     task: smoke
     timeout: 300
-    when:
+    when: &id001
       cfg: cv64a6_imafdc_sv39
       dataUserWidth: 64
       fetchUserWidth: 64
+  - name: rtos
+    task: rtos
+    timeout: 300
+    when: *id001
 emit:
 - kind: foreign
   lang: sv
@@ -1149,3 +1153,4 @@ sched:
       rsp_to_req: false
 tasks:
   smoke: bash htest/smoke.sh
+  rtos: bash htest/rtos_boot.sh
