@@ -16,3 +16,30 @@ jobs:
       timeout_minutes: 120
       idle_timeout_sec: 420
       max_suite_sec: 3600
+
+  linux-rtl:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install Linux and Verilator build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            verilator device-tree-compiler opensbi \
+            gcc-riscv64-linux-gnu binutils-riscv64-linux-gnu \
+            gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf \
+            bison flex bc cpio python3-yaml curl xz-utils make
+      - name: Cache tinyconfig Linux 6.12.9 Image
+        uses: actions/cache@v6
+        with:
+          path: /tmp/linux_build/Image-6.12.9
+          key: cva6-linux-6.12.9-${{ hashFiles('htest/cva6_tiny.config', 'htest/init.S') }}
+      - name: Boot RV64 Linux 6.12.9 on cva6 Verilator RTL
+        run: |
+          set -euo pipefail
+          chmod +x htest/linux_boot.sh
+          htest/linux_boot.sh /tmp/cva6_linux
