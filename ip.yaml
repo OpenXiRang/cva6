@@ -254,6 +254,7 @@ test:
   - name: smoke
     task: smoke
     timeout: 300
+    default_only: true
     when: &id001
       cfg: cv64a6_imafdc_sv39
       CVA6ConfigXlen: 64
@@ -262,10 +263,12 @@ test:
   - name: rtos
     task: rtos
     timeout: 300
+    default_only: true
     when: *id001
   - name: sbi
     task: sbi
     timeout: 300
+    default_only: true
     when: *id001
 emit:
 - kind: foreign
