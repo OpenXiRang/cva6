@@ -11,6 +11,8 @@ static constexpr size_t RAM_BYTES = 32u * 1024u * 1024u;
 static std::vector<uint64_t> g_ram(RAM_BYTES / 8, 0);
 static volatile bool g_done = false;
 static int g_exit_code = 0;
+static std::string g_stop_on;
+static std::string g_uart_buf;
 
 extern "C" {
 uint64_t dpi_ram_read64(uint64_t off) {
@@ -36,6 +38,16 @@ void dpi_ram_write64(uint64_t off, uint64_t data, uint8_t strb) {
 void dpi_uart_tx(uint8_t ch) {
     std::putchar(static_cast<int>(ch));
     std::fflush(stdout);
+    if (!g_stop_on.empty() && !g_done) {
+        g_uart_buf.push_back(static_cast<char>(ch));
+        if (g_uart_buf.size() > 4096) {
+            g_uart_buf.erase(0, g_uart_buf.size() - 2048);
+        }
+        if (g_uart_buf.find(g_stop_on) != std::string::npos) {
+            g_exit_code = 0;
+            g_done = true;
+        }
+    }
 }
 
 void dpi_sim_exit(int code) {
@@ -75,6 +87,7 @@ int main(int argc, char **argv) {
         else if (a.rfind("+boot0=", 0) == 0) boot0_path = argv[i] + 7;
         else if (a.rfind("+fwinfo=", 0) == 0) fwinfo_path = argv[i] + 8;
         else if (a.rfind("+max_cyc=", 0) == 0) max_cyc = std::strtoull(argv[i] + 9, nullptr, 10);
+        else if (a.rfind("+stop_on=", 0) == 0) g_stop_on = argv[i] + 9;
     }
 
     if (!sbi_path || !img_path || !dtb_path || !boot0_path || !fwinfo_path) {

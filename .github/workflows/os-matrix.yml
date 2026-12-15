@@ -43,3 +43,24 @@ jobs:
           set -euo pipefail
           chmod +x htest/linux_boot.sh
           htest/linux_boot.sh /tmp/cva6_linux
+
+  uboot-rtl:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install U-Boot and Verilator build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            verilator device-tree-compiler opensbi u-boot-qemu \
+            gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf \
+            python3-yaml
+      - name: Boot RV64 U-Boot 2025.10 on cva6 Verilator RTL
+        run: |
+          set -euo pipefail
+          chmod +x htest/uboot_boot.sh
+          htest/uboot_boot.sh /tmp/cva6_uboot
