@@ -64,3 +64,21 @@ jobs:
           set -euo pipefail
           chmod +x htest/uboot_boot.sh
           htest/uboot_boot.sh /tmp/cva6_uboot
+
+  rustsbi-rtl:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install RustSBI and Verilator dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends             verilator device-tree-compiler curl unzip             gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf             python3-yaml
+      - name: Boot RustSBI v0.2.2 on cva6 Verilator RTL
+        run: |
+          set -euo pipefail
+          chmod +x htest/rustsbi_boot.sh
+          htest/rustsbi_boot.sh /tmp/cva6_rustsbi
